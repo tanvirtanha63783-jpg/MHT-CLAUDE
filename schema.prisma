@@ -1,0 +1,212 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum ProjectType {
+  TELEGRAM_BOT
+  WEBSITE
+}
+
+enum ProjectStatus {
+  STOPPED
+  RUNNING
+  DEPLOYING
+  PUBLISHED
+  ERROR
+}
+
+enum DeploymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum InstanceState {
+  STOPPED
+  STARTING
+  RUNNING
+  CRASHED
+  QUEUED_EXTERNAL
+}
+
+model User {
+  id                 String        @id @default(cuid())
+  username           String        @unique
+  email              String        @unique
+  passwordHash       String
+  role               UserRole      @default(USER)
+  status             UserStatus    @default(ACTIVE)
+  storageLimitMb     Int           @default(250)
+  maxProjects        Int           @default(10)
+  resetTokenHash     String?
+  resetTokenExpires  DateTime?
+  lastLoginAt        DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  sessions           Session[]
+  projects           Project[]
+  deployments        Deployment[]
+  usageRecords       UsageRecord[]
+  activityLogs       ActivityLog[]
+
+  @@index([email])
+  @@index([username])
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  userId     String
+  userAgent  String?
+  ipAddress  String?
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Project {
+  id               String           @id @default(cuid())
+  name             String
+  slug             String           @unique
+  subdomain        String           @unique
+  type             ProjectType
+  status           ProjectStatus    @default(STOPPED)
+  description      String?
+  runtime          String           @default("node-20")
+  entrypoint       String           @default("index.js")
+  storageBytes     BigInt           @default(0)
+  cpuLimitPercent  Int              @default(50)
+  ramLimitMb       Int              @default(256)
+  isPublished      Boolean          @default(false)
+  lastDeployedAt   DateTime?
+  lastStartedAt    DateTime?
+  lastStoppedAt    DateTime?
+  ownerId          String
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  owner            User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  deployments      Deployment[]
+  instance         HostingInstance?
+  envVars          EnvVar[]
+  usageRecords     UsageRecord[]
+  activityLogs     ActivityLog[]
+
+  @@index([ownerId])
+  @@index([type])
+  @@index([status])
+}
+
+model Deployment {
+  id          String           @id @default(cuid())
+  projectId   String
+  version     Int              @default(1)
+  status      DeploymentStatus @default(PENDING)
+  summary     String
+  url         String?
+  createdById String
+  createdAt   DateTime         @default(now())
+
+  project     Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy   User             @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([createdById])
+}
+
+model HostingInstance {
+  id            String        @id @default(cuid())
+  projectId     String        @unique
+  processId     Int?
+  state         InstanceState @default(STOPPED)
+  cpuPercent    Float         @default(0)
+  ramMb         Float         @default(0)
+  uptimeSec     Int           @default(0)
+  restartCount  Int           @default(0)
+  lastError     String?
+  lastLogTail   String?
+  updatedAt     DateTime      @updatedAt
+
+  project       Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model EnvVar {
+  id             String   @id @default(cuid())
+  projectId      String
+  key            String
+  encryptedValue String
+  iv             String
+  authTag        String
+  isSecret       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, key])
+  @@index([projectId])
+}
+
+model UsageRecord {
+  id            String   @id @default(cuid())
+  userId        String
+  projectId     String?
+  cpuPercent    Float    @default(0)
+  ramMb         Float    @default(0)
+  storageBytes  BigInt   @default(0)
+  requestsCount Int      @default(0)
+  recordedAt    DateTime @default(now())
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project       Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([userId, recordedAt])
+  @@index([projectId])
+}
+
+model ActivityLog {
+  id           String   @id @default(cuid())
+  userId       String?
+  projectId    String?
+  action       String
+  category     String   @default("SYSTEM")
+  severity     String   @default("INFO")
+  message      String
+  metadataJson String?
+  createdAt    DateTime @default(now())
+
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  project      Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([projectId])
+  @@index([category])
+}
+
+model AdminSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt
+}

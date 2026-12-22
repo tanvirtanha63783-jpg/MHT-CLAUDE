@@ -1,0 +1,42 @@
+{
+  "name": "mht-cloud",
+  "version": "1.0.0",
+  "description": "MHT CLOUD — Premium Telegram Bot & Website Hosting SaaS Platform",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "prisma:generate": "npx prisma generate --schema=./schema.prisma",
+    "prisma:push": "npx prisma db push --schema=./schema.prisma",
+    "prisma:migrate": "npx prisma migrate dev --schema=./schema.prisma",
+    "build": "npx prisma generate --schema=./schema.prisma",
+    "check": "node --check server.js && node --check database.js && node --check middleware.js && node --check account.js && node --check hosting.js && node --check telegram.js && node --check website.js && node --check admin.js"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "adm-zip": "^0.5.16",
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "multer": "^1.4.5-lts.1",
+    "prisma": "^5.22.0",
+    "zod": "^3.23.8"
+  },
+  "keywords": [
+    "mht-cloud",
+    "telegram-bot-hosting",
+    "website-hosting",
+    "saas",
+    "glassmorphism",
+    "prisma",
+    "postgresql"
+  ],
+  "license": "MIT"
+}
